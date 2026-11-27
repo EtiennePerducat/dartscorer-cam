@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05051A">
+<meta name="color-scheme" content="dark light">
+<title>DartScorer · Score caméra</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='28.5' fill='%230e0e30'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23ff4f1f'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%232323c8'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%235b5bff'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ece9fb'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ff4f1f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400..800&display=swap">
+<script>
+  try {
+    var t = (JSON.parse(localStorage.getItem('dartscorer-cam.settings') || '{}').theme) || 'auto';
+    var d = t === 'dark' || (t === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = d ? 'dark' : 'light';
+  } catch (e) {}
+</script>
+<style>
+/* Prototype « score caméra » pour la tablette : mêmes couleurs que l'appli (thème « Cible nuit »). */
+:root{
+  color-scheme:dark;
+  --bg:#05051A;--surface:#10103A;--surface-2:#17174A;--line:#2A2A66;
+  --text:#ECE9FB;--text-2:#C9C3F0;--muted:#A9A2E6;
+  --accent:#FF4F1F;--accent-ink:#0E0E5C;--accent-soft:rgba(255,79,31,.16);--accent-text:#FF6A3D;
+  --blue:#2323C8;--on-blue:#FFFFFF;--strong:#ECE9FB;--on-strong:#0E0E5C;
+  --danger:#FF6B8A;--ok:#19C37D;--gold:#FFB000;
+  --shadow:0 14px 40px rgba(0,0,0,.6);
+  --r:24px;
+  --fd:"Unbounded",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ECE9FB;--surface:#F8F7FF;--surface-2:#FFFFFF;--line:#CFC9F2;
+  --text:#0E0E5C;--text-2:#2B2A6E;--muted:#4B4A8A;
+  --accent-soft:rgba(255,79,31,.14);--accent-text:#B8330E;
+  --strong:#0E0E5C;--on-strong:#FFFFFF;
+  --danger:#C2185B;--ok:#0F8A57;--gold:#9A6B00;
+  --shadow:0 12px 30px rgba(14,14,92,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--fd);font-size:15px;line-height:1.45;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+p,.hint,.status,.meta,select,.check,.range,.stats,.toast,details{font-family:var(--font)}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+
+/* Paysage (tablette) : l'image à gauche, le panneau à droite. Portrait : l'image en haut. */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100vh;height:100dvh}
+.stage{position:relative;display:grid;place-items:center;background:#000;min-width:0;min-height:0;overflow:hidden}
+#view{display:block;touch-action:none}
+.stage-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;text-align:center;color:#A9A2E6}
+.stage-empty b{color:#ECE9FB;font-size:1.1rem}
+.stage-empty span{font-family:var(--font);max-width:34ch}
+.toast{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--strong);color:var(--on-strong);padding:10px 18px;border-radius:999px;font-size:.88rem;font-weight:600;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
+.side{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 20px) 16px;border-left:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:12px;min-height:48px}
+.head h1{margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.tag{font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;color:var(--accent-text);font-weight:600}
+.icon-btn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);flex:none;color:var(--text)}
+.icon-btn svg{width:20px;height:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;transition:opacity .15s ease}
+.card h2{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.card h2 .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:var(--on-blue);font-size:.72rem;letter-spacing:0}
+.card h2 .count{margin-left:auto;letter-spacing:0;color:var(--text-2)}
+.card.off{opacity:.4;pointer-events:none}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--surface-2);border:1.5px solid var(--line);font-weight:600;font-size:.8rem;text-align:center;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.on{border-color:var(--accent);color:var(--accent-text)}
+.btn.block{display:flex;width:100%}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row .btn{flex:1}
+.hint{color:var(--muted);font-size:.84rem;margin:8px 0 0}
+.hint.warn{color:var(--danger)}
+select{width:100%;margin-top:10px;min-height:44px;border-radius:14px;background:var(--surface-2);border:1.5px solid var(--line);padding:0 12px}
+.check{display:flex;align-items:center;gap:10px;font-size:.88rem;min-height:38px;cursor:pointer;color:var(--text-2)}
+.check input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.range{display:grid;gap:2px;font-size:.84rem;margin-top:8px;color:var(--text-2)}
+.range input{width:100%;accent-color:var(--accent)}
+.status{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:.9rem;color:var(--text-2);min-height:1.45em}
+.status::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.status[data-k="ready"]::before{background:var(--ok)}
+.status[data-k="move"]::before{background:var(--gold)}
+.status[data-k="hit"]::before{background:var(--accent)}
+.status[data-k="warn"]::before{background:var(--danger)}
+.volley{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:center;margin-top:12px}
+.slot{height:48px;border-radius:999px;border:1.5px dashed var(--line);display:grid;place-items:center;font-weight:700;font-size:.95rem}
+.slot.on{border-style:solid;border-color:var(--accent);background:var(--accent-soft)}
+.vtot{display:grid;justify-items:end;padding-left:4px;min-width:48px}
+.vtot small{font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.vtot b{font-size:1.4rem;line-height:1.1}
+.stats{font-size:.88rem;color:var(--text-2);margin:0}
+.stats b{color:var(--text)}
+.log{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.entry{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 5px 5px 14px;border-radius:999px;background:var(--surface-2);border:1.5px solid transparent}
+.entry.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.entry.ko{border-color:var(--danger)}
+.entry.fix{border-color:var(--gold)}
+.entry .code{font-size:.92rem}
+.meta{font-size:.76rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:4px}
+.mini{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);font-size:.95rem;display:grid;place-items:center}
+.mini.ok.sel{background:var(--ok);border-color:var(--ok);color:#04130c}
+.mini.ko.sel{background:var(--danger);border-color:var(--danger);color:#fff}
+details{font-size:.86rem;color:var(--text-2)}
+details summary{cursor:pointer;font-family:var(--fd);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);list-style-position:inside}
+details ul{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}
+@media (orientation:portrait),(max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(220px,50dvh) minmax(0,1fr)}
+  .side{border-left:0;border-top:1px solid var(--line);padding-top:12px}
+  .stage{padding-top:env(safe-area-inset-top)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="view" width="16" height="9" aria-label="Image de la caméra avec la grille de la cible"></canvas>
+    <div class="stage-empty" id="stageEmpty"><b>Score caméra</b><span>Choisis une source dans le panneau : la caméra de la tablette, une vidéo enregistrée, ou la démo avec une cible simulée.</span></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <video id="vid" class="vh" playsinline muted autoplay></video>
+  </div>
+
+  <aside class="side">
+    <header class="head">
+      <a class="icon-btn" href="index.html" aria-label="Retour à DartScorer" title="Retour à DartScorer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+      <div><span class="tag">Prototype tablette</span><h1>Score caméra</h1></div>
+    </header>
+
+    <section class="card" id="secSource">
+      <h2><span class="n">1</span>Source</h2>
+      <div class="seg">
+        <button class="btn" data-src="camera">Caméra</button>
+        <label class="btn" id="lblVideo">Vidéo<input type="file" accept="video/*" id="fileVideo" class="vh"></label>
+        <button class="btn" data-src="demo">Démo</button>
+      </div>
+      <select id="camSel" aria-label="Choix de la caméra" hidden></select>
+      <p class="hint" id="srcInfo">La caméra arrière de la tablette, tournée vers la cible.</p>
+      <details style="margin-top:12px">
+        <summary>Installer la tablette</summary>
+        <ul>
+          <li>Sur un support, à environ 1 m de la cible, <b>sur le côté</b> (30 à 45°) et un peu plus bas que le centre, caméra arrière vers la cible. L'écran reste visible depuis la ligne de tir.</li>
+          <li>Hors de la trajectoire : une fléchette qui rebondit peut abîmer la tablette.</li>
+          <li>Une lumière régulière sur la cible, sans ombre qui bouge.</li>
+          <li>Ne plus bouger la tablette une fois la cible calibrée.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="card off" id="secCalib">
+      <h2><span class="n">2</span>Calibrer</h2>
+      <p class="hint" id="calibHint" style="margin-top:0">Fais glisser les 4 poignées sur le <b>bord extérieur du double</b>, au milieu du 20, du 6, du 3 et du 11. La grille dessinée doit épouser la cible. Touche l'image pour vérifier une zone.</p>
+      <p class="hint warn" id="calibWarn" hidden>Poignées dans le désordre : le 20 en haut, puis le 6, le 3 et le 11 dans le sens des aiguilles d'une montre.</p>
+      <div class="row">
+        <button class="btn" id="btnCalibReset">Recentrer</button>
+        <label class="check" style="flex:1;justify-content:center"><input type="checkbox" id="chkGrid" checked> Grille</label>
+      </div>
+    </section>
+
+    <section class="card off" id="secDetect">
+      <h2><span class="n">3</span>Détecter</h2>
+      <button class="btn primary block" id="btnDetect" disabled>Démarrer la détection</button>
+      <p class="status" id="status" aria-live="polite">Pas de source</p>
+      <div class="volley" id="volley"></div>
+      <div class="row">
+        <button class="btn" id="btnNewRef" disabled title="À toucher quand la cible est vide">Cible vide</button>
+        <button class="btn" id="btnNextVol" disabled>Volée suivante</button>
+      </div>
+      <label class="range">Sensibilité <input type="range" id="rngSens" min="10" max="50" value="24" aria-label="Seuil de détection (plus à gauche : plus sensible)"></label>
+      <label class="check"><input type="checkbox" id="chkVoice"> Annonce vocale</label>
+      <label class="check"><input type="checkbox" id="chkDebug"> Voir les différences détectées</label>
+    </section>
+
+    <section class="card" id="secDemo" hidden>
+      <h2>Démo</h2>
+      <div class="row" style="margin-top:0">
+        <button class="btn" id="btnThrow">Lancer une fléchette</button>
+        <button class="btn" id="btnPull">Retirer</button>
+      </div>
+      <label class="check"><input type="checkbox" id="chkAuto"> Lancers automatiques</label>
+    </section>
+
+    <section class="card" id="secLog">
+      <h2>Précision <span class="count" id="tally"></span></h2>
+      <p class="stats" id="stats">Aucune fléchette pour l'instant.</p>
+      <p class="hint">Valide chaque fléchette (✓). Si elle est fausse, touche ✗ puis l'image à l'endroit exact de la pointe.</p>
+      <ol class="log" id="log"></ol>
+    </section>
+  </aside>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Score automatique par caméra : prototype pour la tablette.
+   1. Calibration : 4 points du bord extérieur du double → homographie
+      (passage pixel de l'image ⇄ position réelle sur la cible, en mm).
+   2. Détection : on compare l'image à une référence de la cible ; une
+      nouvelle tache qui reste immobile est une fléchette.
+   3. Pointe : axe principal de la tache, côté le plus fin (l'empennage
+      est large, la pointe est fine).
+   4. Score : rayon et angle, avec les dimensions réelles de la cible.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- Cible réelle (mm, norme WDF / PDC) ----------
+   Repère : centre (0,0), x vers la droite, y vers le bas (comme l'image). */
+const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+const R = { bull: 6.35, outer: 15.9, tI: 99, tO: 107, dI: 162, dO: 170 };
+const CAL = [[0, -170], [170, 0], [0, 170], [-170, 0]]; // bord du double : 20, 6, 3, 11
+const CAL_LABELS = ['20', '6', '3', '11'];
+const EDGE = 235; // rayon surveillé (mm) : la cible fait 225 mm
+const MAXP = 640; // taille max de l'image de traitement (px)
+const CAL_KEY = 'dartscorer-cam.camcalib';
+const bp = (r, a) => [r * Math.sin(a), -r * Math.cos(a)];
+
+function scoreAt(x, y) {
+  const r = Math.hypot(x, y);
+  if (r <= R.bull) return 'D25';
+  if (r <= R.outer) return 'S25';
+  if (r > R.dO) return 'M';
+  let a = Math.atan2(x, -y);
+  if (a < 0) a += 2 * Math.PI;
+  const n = ORDER[Math.round(a / (Math.PI / 10)) % 20];
+  return (r <= R.tI ? 'S' : r <= R.tO ? 'T' : r <= R.dI ? 'S' : 'D') + n;
+}
+const codeNum = c => c === 'M' ? 0 : +c.slice(1);
+const codeValue = c => c === 'M' ? 0 : { S: 1, D: 2, T: 3 }[c[0]] * codeNum(c);
+const codeLabel = c => c === 'M' ? 'Raté' : c === 'D25' ? 'Bull' : c === 'S25' ? '25' : (c[0] === 'S' ? '' : c[0]) + c.slice(1);
+const codeSpeech = c => c === 'M' ? 'raté' : c === 'D25' ? 'bull' : c === 'S25' ? '25' : (c[0] === 'T' ? 'triple ' : c[0] === 'D' ? 'double ' : '') + c.slice(1);
+
+/* ---------- Homographie (4 paires de points) ---------- */
+function solve(A, b) {
+  const n = b.length, M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) {
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((row, i) => row[n] / row[i]);
+}
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  const h = solve(A, b);
+  return h && [...h, 1];
+}
+function apply(H, x, y) {
+  const w = H[6] * x + H[7] * y + H[8];
+  return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w];
+}
+// 20 → 6 → 3 → 11 doit tourner dans le sens horaire et former un quadrilatère convexe
+function quadOk(p) {
+  for (let i = 0; i < 4; i++) {
+    const a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4];
+    if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) <= 0) return false;
+  }
+  return true;
+}
+
+/* ---------- État ---------- */
+const view = $('view'), ctx = view.getContext('2d'), vid = $('vid');
+const pcv = document.createElement('canvas'), pctx = pcv.getContext('2d', { willReadFrequently: true });
+const blobCv = document.createElement('canvas'), bctx = blobCv.getContext('2d');
+const dbgCv = document.createElement('canvas'), dctx = dbgCv.getContext('2d');
+const S = {
+  kind: null, src: null, w: 0, h: 0, stream: null,
+  pts: null, Himg: null, Hbrd: null, valid: false,
+  detecting: false, grid: true, debug: false, voice: false, sens: 24,
+  volley: [], log: [], correcting: null, probe: null, drag: -1, dragOff: [0, 0], wake: null,
+};
+let P = null, logId = 0, lastProc = 0, toastTimer = 0;
+
+/* ---------- Sources ---------- */
+function stopSource() {
+  stopDetect();
+  if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
+  if (vid.src) { URL.revokeObjectURL(vid.src); vid.removeAttribute('src'); vid.load(); }
+  vid.srcObject = null;
+  demo.stop();
+  S.src = null; S.kind = null; S.w = S.h = 0; P = null;
+  S.volley = []; renderVolley();
+}
+function setSource(kind, el, info) {
+  S.kind = kind; S.src = el; S.w = S.h = 0;
+  $('stageEmpty').hidden = true;
+  $('srcInfo').textContent = info;
+  updateUI();
+}
+async function startCamera(deviceId) {
+  const md = navigator.mediaDevices;
+  if (!window.isSecureContext) return failSource('La caméra demande une page en HTTPS (ou localhost) : ouvre la version en ligne de l\'appli.');
+  if (!md || !md.getUserMedia) return failSource('Ce navigateur ne donne pas accès à la caméra.');
+  stopSource();
+  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  try {
+    const stream = await md.getUserMedia({ audio: false, video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: { ideal: 'environment' }, ...size } });
+    S.stream = stream;
+    vid.srcObject = stream;
+    await vid.play().catch(() => {});
+    const track = stream.getVideoTracks()[0], st = track.getSettings ? track.getSettings() : {};
+    setSource('camera', vid, track.label || 'Caméra');
+    listCams(st.deviceId);
+  } catch (e) {
+    failSource(e.name === 'NotAllowedError' ? 'Accès à la caméra refusé : autorise-le dans les réglages du navigateur.' : e.name === 'NotFoundError' ? 'Aucune caméra trouvée sur cet appareil.' : 'Impossible d\'ouvrir la caméra (' + e.name + ').');
+  }
+}
+async function listCams(currentId) {
+  try {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const sel = $('camSel');
+    sel.innerHTML = cams.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Caméra ' + (i + 1))}</option>`).join('');
+    if (currentId) sel.value = currentId;
+    sel.hidden = cams.length < 2;
+  } catch (e) {}
+}
+function startVideo(file) {
+  stopSource();
+  vid.src = URL.createObjectURL(file);
+  vid.loop = true;
+  vid.play().catch(() => {});
+  setSource('video', vid, file.name);
+}
+function failSource(msg) { $('srcInfo').textContent = msg; $('srcInfo').classList.add('warn'); toast(msg); }
+
+function srcSize() { const s = S.src; return s instanceof HTMLVideoElement ? [s.videoWidth, s.videoHeight] : [s.width, s.height]; }
+function syncSize() {
+  const [w, h] = srcSize();
+  if (!w || !h) return false;
+  if (w !== S.w || h !== S.h) {
+    const old = S.w ? [S.w, S.h] : null;
+    if (S.detecting) { stopDetect(); toast('La taille de l\'image a changé : vérifie la calibration.'); }
+    S.w = w; S.h = h; view.width = w; view.height = h;
+    $('srcInfo').classList.remove('warn');
+    if (S.kind !== 'demo') $('srcInfo').textContent = `${S.kind === 'camera' ? $('camSel').selectedOptions[0]?.textContent || 'Caméra' : $('srcInfo').textContent} · ${w} × ${h}`;
+    loadCalib(old);
+    fitView();
+  }
+  return true;
+}
+function fitView() {
+  if (!S.w) return;
+  const r = $('stage').getBoundingClientRect(), s = Math.min(r.width / S.w, r.height / S.h);
+  view.style.width = Math.floor(S.w * s) + 'px';
+  view.style.height = Math.floor(S.h * s) + 'px';
+}
+
+/* ---------- Calibration ---------- */
+function defaultPts() {
+  const r = 0.36 * Math.min(S.w, S.h), cx = S.w / 2, cy = S.h / 2;
+  return [[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]];
+}
+function loadCalib(old) {
+  let pts = null;
+  if (S.kind === 'demo') pts = demo.calibPts();
+  else if (S.pts && old && Math.abs(old[0] / old[1] - S.w / S.h) < 0.01) pts = S.pts.map(([x, y]) => [x * S.w / old[0], y * S.h / old[1]]);
+  else try {
+    const c = JSON.parse(localStorage.getItem(CAL_KEY) || 'null');
+    if (c && c.kind === S.kind && c.w === S.w && c.h === S.h) pts = c.pts;
+  } catch (e) {}
+  setPts(pts || defaultPts());
+}
+function setPts(pts, final = true) {
+  S.pts = pts;
+  const ok = quadOk(pts);
+  S.Himg = ok ? homography(pts, CAL) : null;
+  S.Hbrd = ok ? homography(CAL, pts) : null;
+  const valid = !!(S.Himg && S.Hbrd);
+  const changed = valid !== S.valid;
+  S.valid = valid;
+  if (final) {
+    setupProc();
+    if (S.kind === 'camera') try { localStorage.setItem(CAL_KEY, JSON.stringify({ kind: 'camera', w: S.w, h: S.h, pts })); } catch (e) {}
+  }
+  if (final || changed) updateUI();
+}
+
+/* ---------- Traitement d'image ---------- */
+function setupProc() {
+  P = null;
+  if (!S.valid || !S.w) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < 72; i++) {
+    const [u, v] = apply(S.Hbrd, ...bp(EDGE, i * Math.PI / 36));
+    x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+  }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+  x1 = Math.min(S.w, Math.ceil(x1)); y1 = Math.min(S.h, Math.ceil(y1));
+  const bw = x1 - x0, bh = y1 - y0;
+  if (bw < 60 || bh < 60) return;
+  const sc = Math.min(1, MAXP / Math.max(bw, bh)), pw = Math.round(bw * sc), ph = Math.round(bh * sc);
+  const mask = new Uint8Array(pw * ph);
+  let mc = 0;
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+    const [bx, by] = apply(S.Himg, x0 + (x + .5) / sc, y0 + (y + .5) / sc);
+    if (bx * bx + by * by <= EDGE * EDGE) { mask[y * pw + x] = 1; mc++; }
+  }
+  // pixels de traitement par mm, en moyenne sur les 4 directions
+  const c0 = apply(S.Hbrd, 0, 0);
+  let pxmm = 0;
+  for (const [x, y] of CAL) { const q = apply(S.Hbrd, x, y); pxmm += Math.hypot(q[0] - c0[0], q[1] - c0[1]) / 170; }
+  pxmm = pxmm / 4 * sc;
+  pcv.width = blobCv.width = dbgCv.width = pw;
+  pcv.height = blobCv.height = dbgCv.height = ph;
+  P = {
+    x0, y0, bw, bh, sc, pw, ph, n: pw * ph, mask, mc, pxmm,
+    minArea: Math.max(18, Math.round(35 * pxmm * pxmm)),
+    bin: new Uint8Array(pw * ph), tmp: new Uint8Array(pw * ph),
+    prev: null, ref: null, empty: null, moving: false, still: 0,
+  };
+  paintBlobs();
+}
+function grab() {
+  pctx.drawImage(S.src, P.x0, P.y0, P.bw, P.bh, 0, 0, P.pw, P.ph);
+  return pctx.getImageData(0, 0, P.pw, P.ph).data;
+}
+function means(a) {
+  let r = 0, g = 0, b = 0, c = 0;
+  for (let i = 0; i < P.n; i += 7) if (P.mask[i]) { const j = i * 4; r += a[j]; g += a[j + 1]; b += a[j + 2]; c++; }
+  return [r / c, g / c, b / c];
+}
+// Ombre : le pixel est juste assombri, ses trois couleurs dans la même proportion
+function isShadow(a, b, j) {
+  let lo = 9, hi = 0;
+  for (let c = 0; c < 3; c++) {
+    if (b[j + c] > 30) { const r = a[j + c] / b[j + c]; lo = Math.min(lo, r); hi = Math.max(hi, r); }
+    else if (a[j + c] > b[j + c] + 10) return false;
+  }
+  return hi > 0 && lo > .45 && hi < .97 && hi - lo < .14;
+}
+// Pixels qui ont changé entre deux images (écart de luminosité globale compensé ;
+// avec noShadow, les ombres portées ne comptent pas)
+function diff(a, b, T, out, step = 1, noShadow = false) {
+  const ma = means(a), mb = means(b), o0 = ma[0] - mb[0], o1 = ma[1] - mb[1], o2 = ma[2] - mb[2], m = P.mask;
+  let n = 0;
+  for (let i = 0; i < P.n; i += step) {
+    let v = 0;
+    if (m[i]) {
+      const j = i * 4;
+      if (Math.max(Math.abs(a[j] - b[j] - o0), Math.abs(a[j + 1] - b[j + 1] - o1), Math.abs(a[j + 2] - b[j + 2] - o2)) > T && !(noShadow && isShadow(a, b, j))) { v = 1; n++; }
+    }
+    if (out) out[i] = v;
+  }
+  return n * step;
+}
+// Tache de la fléchette : on retire les pixels isolés, on recolle les morceaux proches,
+// on prend la zone la plus fournie et on y ajoute les morceaux voisins (une tige sombre
+// sur un secteur noir ne se voit pas : pointe, fût et empennage arrivent séparés).
+function dartBlob(bin, w, h, reach) {
+  const n = w * h, clean = new Uint8Array(n), dil = new Uint8Array(n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    if (bin[i] && bin[i - w - 1] + bin[i - w] + bin[i - w + 1] + bin[i - 1] + bin[i + 1] + bin[i + w - 1] + bin[i + w] + bin[i + w + 1] >= 2) clean[i] = 1;
+  }
+  for (let y = 2; y < h - 2; y++) for (let x = 2, i = y * w + 2; x < w - 2; x++, i++) {
+    if (clean[i]) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) dil[i + dy * w + dx] = 1;
+  }
+  const lab = new Int32Array(n), q = new Int32Array(n), comps = [null];
+  let best = 0, id = 0;
+  for (let s = 0; s < n; s++) {
+    if (!dil[s] || lab[s]) continue;
+    id++;
+    let qh = 0, qt = 0, cnt = 0, sx = 0, sy = 0;
+    q[qt++] = s; lab[s] = id;
+    while (qh < qt) {
+      const i = q[qh++], x = i % w;
+      if (clean[i]) { cnt++; sx += x; sy += (i / w) | 0; }
+      if (x > 0 && dil[i - 1] && !lab[i - 1]) { lab[i - 1] = id; q[qt++] = i - 1; }
+      if (x < w - 1 && dil[i + 1] && !lab[i + 1]) { lab[i + 1] = id; q[qt++] = i + 1; }
+      if (i >= w && dil[i - w] && !lab[i - w]) { lab[i - w] = id; q[qt++] = i - w; }
+      if (i < n - w && dil[i + w] && !lab[i + w]) { lab[i + w] = id; q[qt++] = i + w; }
+    }
+    comps.push({ cnt, cx: sx / (cnt || 1), cy: sy / (cnt || 1) });
+    if (cnt > (best ? comps[best].cnt : 0)) best = id;
+  }
+  if (!best) return null;
+  const b = comps[best], keep = new Uint8Array(id + 1);
+  comps.forEach((c, i) => { if (c && c.cnt >= 6 && Math.hypot(c.cx - b.cx, c.cy - b.cy) <= reach) keep[i] = 1; });
+  const out = [];
+  for (let i = 0; i < n; i++) if (clean[i] && keep[lab[i]]) out.push(i % w, (i / w) | 0);
+  return out;
+}
+// Centre, axe principal et allongement des pixels retenus
+function axisOf(px, keep) {
+  let m = 0, mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+  for (let k = 0; k < keep.length; k++) if (keep[k]) { mx += px[2 * k]; my += px[2 * k + 1]; m++; }
+  mx /= m; my /= m;
+  for (let k = 0; k < keep.length; k++) if (keep[k]) { const dx = px[2 * k] - mx, dy = px[2 * k + 1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  sxx /= m; syy /= m; sxy /= m;
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const tr = sxx + syy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - (sxx * syy - sxy * sxy)));
+  return { mx, my, ux: Math.cos(th), uy: Math.sin(th), elong: Math.sqrt((tr / 2 + disc) / Math.max(tr / 2 - disc, 1e-6)) };
+}
+// Pointe : on cale l'axe sur le corps de la fléchette (en écartant peu à peu les pixels
+// loin de l'axe, comme l'ombre portée), puis on prend le bout le plus fin.
+function findTip(px, band) {
+  const m = px.length / 2, keep = new Uint8Array(m).fill(1);
+  let a = axisOf(px, keep);
+  if (a.elong < 1.8) return { x: a.mx, y: a.my, sure: false }; // fléchette vue de face : on prend le centre
+  for (let it = 0; it < 4; it++) {
+    let kept = 0;
+    for (let k = 0; k < m; k++) {
+      keep[k] = Math.abs(a.ux * (px[2 * k + 1] - a.my) - a.uy * (px[2 * k] - a.mx)) <= band ? 1 : 0;
+      kept += keep[k];
+    }
+    if (kept < 12) { keep.fill(1); break; }
+    a = axisOf(px, keep);
+  }
+  let tmin = Infinity, tmax = -Infinity;
+  const ts = new Float32Array(m);
+  for (let k = 0; k < m; k++) if (keep[k]) { const t = (px[2 * k] - a.mx) * a.ux + (px[2 * k + 1] - a.my) * a.uy; ts[k] = t; if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
+  const L = tmax - tmin, q = 0.25 * L;
+  let nA = 0, nB = 0;
+  for (let k = 0; k < m; k++) if (keep[k]) { if (ts[k] < tmin + q) nA++; else if (ts[k] > tmax - q) nB++; }
+  const atMin = nA <= nB, end = Math.max(1.5, 0.03 * L);
+  let tx = 0, ty = 0, c = 0;
+  for (let k = 0; k < m; k++) if (keep[k] && (atMin ? ts[k] <= tmin + end : ts[k] >= tmax - end)) { tx += px[2 * k]; ty += px[2 * k + 1]; c++; }
+  return { x: tx / c, y: ty / c, sure: a.elong >= 2.5 && Math.abs(nA - nB) > 0.3 * Math.max(nA, nB) };
+}
+
+const STILL = 3; // images calmes de suite avant d'analyser (~1/3 s)
+function process() {
+  if (!P) return;
+  const cur = grab(), T = S.sens;
+  if (!P.prev) { P.prev = cur; P.ref = P.ref || cur; P.empty = P.empty || cur; return; }
+  const motion = diff(cur, P.prev, T, null, 3);
+  P.prev = cur;
+  if (motion > Math.max(P.minArea * 0.5, P.mc * 0.0006)) { P.moving = true; P.still = 0; setStatus('Mouvement…', 'move'); return; }
+  P.still++;
+  if (P.still < STILL) return;
+  if (P.moving) { P.moving = false; analyze(cur); }
+  else if (P.still % 30 === 0 && diff(cur, P.ref, T, null, 3) < P.minArea) P.ref = cur; // suit les lents changements de lumière
+}
+function analyze(cur) {
+  const T = S.sens, n = diff(cur, P.ref, T, P.bin, 1, true);
+  paintDebug();
+  const ready = () => setStatus('Prêt : en attente d\'une fléchette', 'ready');
+  if (n < P.minArea) { P.ref = cur; ready(); return; }
+  // Retour à la cible vide : les fléchettes ont été retirées
+  if (diff(cur, P.empty, T, P.tmp) < P.minArea * 2) { P.ref = P.empty = cur; if (S.volley.length) endVolley(true); else ready(); return; }
+  if (n > P.mc * 0.25) { P.ref = cur; setStatus('Gros changement dans l\'image (quelqu\'un devant la cible ?)', 'warn'); return; }
+  const px = dartBlob(P.bin, P.pw, P.ph, 120 * P.pxmm);
+  if (!px || px.length / 2 < P.minArea) { P.ref = cur; ready(); return; }
+  // La zone qui a changé ressemble à la cible vide : une fléchette est partie, pas arrivée
+  const E = P.empty;
+  let back = 0;
+  for (let i = 0; i < px.length; i += 2) {
+    const j = (px[i + 1] * P.pw + px[i]) * 4;
+    if (Math.max(Math.abs(cur[j] - E[j]), Math.abs(cur[j + 1] - E[j + 1]), Math.abs(cur[j + 2] - E[j + 2])) <= T) back++;
+  }
+  P.ref = cur;
+  if (back > 0.7 * px.length / 2) { setStatus('Une fléchette est tombée ou a été retirée', 'warn'); return; }
+  const tip = findTip(px, 12 * P.pxmm), sx = P.x0 + (tip.x + .5) / P.sc, sy = P.y0 + (tip.y + .5) / P.sc;
+  const [bx, by] = apply(S.Himg, sx, sy);
+  addDart({ code: scoreAt(bx, by), img: [sx, sy], brd: [bx, by], px, sure: tip.sure });
+}
+
+/* ---------- Volée et journal ---------- */
+const eff = d => d.entry && d.entry.userFixed ? d.entry.trueCode : d.code;
+function addDart(d) {
+  if (S.volley.length >= 3) S.volley = [];
+  const e = { id: ++logId, code: d.code, brd: d.brd, img: d.img, sure: d.sure, verdict: null, trueCode: null, err: null, truthImg: null, userFixed: false };
+  if (S.kind === 'demo') {
+    const t = demo.claim();
+    if (t) { e.trueCode = t.code; e.err = Math.hypot(t.brd[0] - d.brd[0], t.brd[1] - d.brd[1]); e.truthImg = t.img; e.verdict = t.code === d.code ? 'ok' : 'ko'; }
+  }
+  d.entry = e;
+  S.volley.push(d);
+  S.log.unshift(e);
+  if (S.log.length > 60) S.log.pop();
+  paintBlobs(); renderVolley(); renderLog();
+  setStatus('Fléchette : ' + codeLabel(d.code) + (d.sure ? '' : ' (peu sûr)'), 'hit');
+  speak(codeSpeech(d.code));
+}
+function endVolley(auto) {
+  S.volley = [];
+  paintBlobs(); renderVolley();
+  setStatus(auto ? 'Fléchettes retirées : nouvelle volée' : 'Nouvelle volée', 'ready');
+}
+function renderVolley() {
+  const total = S.volley.reduce((s, d) => s + codeValue(eff(d)), 0);
+  $('volley').innerHTML = [0, 1, 2].map(i => { const d = S.volley[i]; return `<span class="slot${d ? ' on' : ''}">${d ? esc(codeLabel(eff(d))) : ''}</span>`; }).join('')
+    + `<span class="vtot"><small>Volée</small><b>${total}</b></span>`;
+}
+function renderLog() {
+  const done = S.log.filter(e => e.verdict), ok = done.filter(e => e.verdict === 'ok').length;
+  const known = S.log.filter(e => e.trueCode), seg = known.filter(e => codeNum(e.trueCode) === codeNum(e.code)).length;
+  const errs = S.log.filter(e => e.err != null).map(e => e.err);
+  const pct = (a, b) => Math.round(100 * a / b) + ' %';
+  $('tally').textContent = done.length ? `${ok} / ${done.length}` : '';
+  const parts = [];
+  if (done.length) parts.push(`<b>${pct(ok, done.length)}</b> justes`);
+  if (known.length) parts.push(`bon numéro ${pct(seg, known.length)}`);
+  if (errs.length) parts.push(`écart moyen ${(errs.reduce((a, b) => a + b, 0) / errs.length).toFixed(1)} mm`);
+  if (S.kind === 'demo' && demo.missed) parts.push(`${demo.missed} non détectée${demo.missed > 1 ? 's' : ''}`);
+  $('stats').innerHTML = parts.length ? parts.join(' · ') : S.log.length ? 'Valide les fléchettes pour mesurer la précision.' : 'Aucune fléchette pour l\'instant.';
+  $('log').innerHTML = S.log.map(e => {
+    const meta = e.trueCode ? `vrai : ${esc(codeLabel(e.trueCode))}${e.err != null ? ' · ' + Math.round(e.err) + ' mm' : ''}` : e.sure ? '' : 'peu sûr';
+    return `<li class="entry ${e.verdict || ''}${S.correcting === e ? ' fix' : ''}"><b class="code">${esc(codeLabel(e.code))}</b><span class="meta">${meta}</span>
+      <span class="acts"><button class="mini ok${e.verdict === 'ok' ? ' sel' : ''}" data-ok="${e.id}" aria-label="Juste" title="Juste">✓</button><button class="mini ko${e.verdict === 'ko' ? ' sel' : ''}" data-ko="${e.id}" aria-label="Faux : corriger" title="Faux : toucher l'image pour corriger">✗</button></span></li>`;
+  }).join('');
+}
+function applyCorrection(p) {
+  const e = S.correcting;
+  S.correcting = null;
+  if (!S.valid) return;
+  const [bx, by] = apply(S.Himg, p[0], p[1]);
+  Object.assign(e, { trueCode: scoreAt(bx, by), err: Math.hypot(bx - e.brd[0], by - e.brd[1]), truthImg: p, userFixed: true });
+  e.verdict = e.trueCode === e.code ? 'ok' : 'ko';
+  renderLog(); renderVolley();
+  toast(`Corrigé : ${codeLabel(e.trueCode)} (écart ${Math.round(e.err)} mm)`);
+}
+
+/* ---------- Dessin ---------- */
+function paintBlobs() {
+  if (!P) return;
+  const im = bctx.createImageData(P.pw, P.ph), a = im.data;
+  for (const d of S.volley) if (d.px) for (let i = 0; i < d.px.length; i += 2) {
+    const j = (d.px[i + 1] * P.pw + d.px[i]) * 4;
+    a[j] = 255; a[j + 1] = 176; a[j + 2] = 0; a[j + 3] = 110;
+  }
+  bctx.putImageData(im, 0, 0);
+}
+function paintDebug() {
+  if (!P || !S.debug) return;
+  const im = dctx.createImageData(P.pw, P.ph), a = im.data;
+  for (let i = 0; i < P.n; i++) if (P.bin[i]) { a[i * 4] = 255; a[i * 4 + 2] = 255; a[i * 4 + 3] = 150; }
+  dctx.putImageData(im, 0, 0);
+}
+function rrect(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function pill(text, x, y, k, bg, fg) {
+  ctx.font = `700 ${Math.round(13 * k)}px Unbounded, system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + 18 * k, h = 26 * k;
+  ctx.fillStyle = bg; rrect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + k);
+}
+function dot(x, y, k, fill, r = 6) {
+  ctx.beginPath(); ctx.arc(x, y, r * k, 0, 2 * Math.PI);
+  ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2 * k; ctx.strokeStyle = '#fff'; ctx.stroke();
+}
+function drawGrid(k) {
+  const H = S.Hbrd;
+  ctx.beginPath();
+  for (const r of [R.bull, R.outer, R.tI, R.tO, R.dI, R.dO]) for (let i = 0; i <= 96; i++) {
+    const [x, y] = apply(H, ...bp(r, i * Math.PI / 48));
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  for (let i = 0; i < 20; i++) {
+    const a = (i + .5) * Math.PI / 10;
+    ctx.moveTo(...apply(H, ...bp(R.outer, a))); ctx.lineTo(...apply(H, ...bp(R.dO, a)));
+  }
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.5 * k; ctx.strokeStyle = 'rgba(5,5,26,.55)'; ctx.stroke();
+  ctx.lineWidth = 1.4 * k; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke();
+  ctx.save();
+  ctx.font = `700 ${Math.round(12 * k)}px Unbounded, system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4 * k; ctx.fillStyle = '#fff';
+  ORDER.forEach((n, i) => ctx.fillText(n, ...apply(H, ...bp(197, i * Math.PI / 10))));
+  ctx.restore();
+}
+function drawHandles(k) {
+  const c = S.valid ? apply(S.Hbrd, 0, 0) : [S.pts.reduce((s, p) => s + p[0], 0) / 4, S.pts.reduce((s, p) => s + p[1], 0) / 4];
+  S.pts.forEach(([x, y], i) => {
+    const r = 16 * k, act = i === S.drag;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = act ? 'rgba(255,79,31,.32)' : 'rgba(255,79,31,.16)'; ctx.fill();
+    ctx.lineWidth = 2.5 * k; ctx.strokeStyle = '#FF4F1F'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - r * .55, y); ctx.lineTo(x + r * .55, y); ctx.moveTo(x, y - r * .55); ctx.lineTo(x, y + r * .55);
+    ctx.lineWidth = 1.3 * k; ctx.strokeStyle = '#fff'; ctx.stroke();
+    const dx = x - c[0], dy = y - c[1], d = Math.hypot(dx, dy) || 1;
+    pill(CAL_LABELS[i], x + dx / d * (r + 20 * k), y + dy / d * (r + 20 * k), k, '#FF4F1F', '#0E0E5C');
+  });
+}
+function drawLoupe(k) {
+  const [hx, hy] = S.pts[S.drag], L = 170 * k, z = L / 3, m = 14 * k;
+  const lx = hx < S.w / 2 ? S.w - L - m : m, ly = hy < S.h / 2 ? S.h - L - m : m;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(lx + L / 2, ly + L / 2, L / 2, 0, 2 * Math.PI); ctx.clip();
+  ctx.fillStyle = '#000'; ctx.fillRect(lx, ly, L, L);
+  ctx.drawImage(view, hx - z / 2, hy - z / 2, z, z, lx, ly, L, L);
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(lx + L / 2, ly + L / 2, L / 2, 0, 2 * Math.PI);
+  ctx.lineWidth = 3 * k; ctx.strokeStyle = '#FF4F1F'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(lx + L / 2 - 14 * k, ly + L / 2); ctx.lineTo(lx + L / 2 + 14 * k, ly + L / 2); ctx.moveTo(lx + L / 2, ly + L / 2 - 14 * k); ctx.lineTo(lx + L / 2, ly + L / 2 + 14 * k);
+  ctx.lineWidth = 1.5 * k; ctx.strokeStyle = '#FF4F1F'; ctx.stroke();
+}
+function drawMarks(k, t) {
+  for (const d of S.volley) {
+    const e = d.entry;
+    if (e && e.truthImg) { ctx.beginPath(); ctx.arc(...e.truthImg, 9 * k, 0, 2 * Math.PI); ctx.lineWidth = 2.5 * k; ctx.strokeStyle = '#19C37D'; ctx.stroke(); }
+    dot(...d.img, k, '#FF4F1F');
+    pill(codeLabel(eff(d)), d.img[0], d.img[1] - 24 * k, k, d.sure ? '#ECE9FB' : '#FFB000', '#0E0E5C');
+  }
+  if (S.probe && t - S.probe.t < 2500) {
+    dot(...S.probe.img, k, '#5B5BFF', 5);
+    pill(codeLabel(S.probe.code), S.probe.img[0], S.probe.img[1] - 22 * k, k, '#5B5BFF', '#fff');
+  }
+}
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!S.src) return;
+  if (S.kind === 'demo') demo.draw(t);
+  if (!syncSize()) return;
+  const k = S.w / Math.max(1, view.clientWidth);
+  ctx.drawImage(S.src, 0, 0, S.w, S.h);
+  if (P) {
+    ctx.imageSmoothingEnabled = false;
+    if (S.debug && S.detecting) ctx.drawImage(dbgCv, P.x0, P.y0, P.bw, P.bh);
+    if (S.volley.length) ctx.drawImage(blobCv, P.x0, P.y0, P.bw, P.bh);
+    ctx.imageSmoothingEnabled = true;
+  }
+  if (S.grid && S.valid) drawGrid(k);
+  if (S.drag >= 0) drawLoupe(k);
+  if (!S.detecting) drawHandles(k);
+  drawMarks(k, t);
+  if (S.detecting && t - lastProc >= 110) { lastProc = t; process(); }
+}
+
+/* ---------- Détection : marche / arrêt ---------- */
+function startDetect() {
+  if (!S.valid || !P) { toast('Calibre d\'abord la cible.'); return; }
+  S.detecting = true;
+  resetRef();
+  wake(true);
+  updateUI();
+  setStatus('Prêt : en attente d\'une fléchette', 'ready');
+}
+function stopDetect() {
+  if (!S.detecting) return;
+  S.detecting = false; S.correcting = null;
+  wake(false);
+  updateUI();
+}
+function resetRef() {
+  if (P) Object.assign(P, { prev: null, ref: null, empty: null, moving: false, still: 0 });
+  S.volley = [];
+  paintBlobs(); renderVolley();
+}
+async function wake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !S.wake) { S.wake = await navigator.wakeLock.request('screen'); S.wake.addEventListener('release', () => { S.wake = null; }); }
+    else if (!on && S.wake) { await S.wake.release(); S.wake = null; }
+  } catch (e) {}
+}
+function speak(txt) {
+  if (!S.voice || !window.speechSynthesis) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ---------- Interface ---------- */
+function setStatus(text, kind = '') { const el = $('status'); el.textContent = text; el.dataset.k = kind; }
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+function updateUI() {
+  const has = !!S.src;
+  $('secCalib').classList.toggle('off', !has || S.detecting);
+  $('secDetect').classList.toggle('off', !has);
+  $('secDemo').hidden = S.kind !== 'demo';
+  document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === S.kind));
+  $('lblVideo').classList.toggle('on', S.kind === 'video');
+  $('calibWarn').hidden = !has || S.valid;
+  $('calibHint').hidden = S.detecting;
+  const bd = $('btnDetect');
+  bd.textContent = S.detecting ? 'Arrêter la détection' : 'Démarrer la détection';
+  bd.classList.toggle('primary', !S.detecting);
+  bd.disabled = !S.valid;
+  $('btnNewRef').disabled = $('btnNextVol').disabled = !S.detecting;
+  if (!S.detecting) setStatus(!has ? 'Pas de source' : S.valid ? 'Détection arrêtée : cible vide, puis Démarrer' : 'Calibration à corriger', has && !S.valid ? 'warn' : '');
+}
+function toSrc(e) {
+  const r = view.getBoundingClientRect();
+  return [(e.clientX - r.left) * S.w / r.width, (e.clientY - r.top) * S.h / r.height];
+}
+view.addEventListener('pointerdown', e => {
+  if (!S.src || !S.w) return;
+  const p = toSrc(e), k = S.w / view.clientWidth;
+  if (S.correcting) { applyCorrection(p); return; }
+  if (!S.detecting) {
+    let bi = -1, bd = 44 * k;
+    S.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = i; } });
+    if (bi >= 0) {
+      S.drag = bi; S.dragOff = [S.pts[bi][0] - p[0], S.pts[bi][1] - p[1]];
+      view.setPointerCapture(e.pointerId); e.preventDefault();
+      return;
+    }
+  }
+  if (S.valid) { const [bx, by] = apply(S.Himg, p[0], p[1]); S.probe = { img: p, code: scoreAt(bx, by), t: performance.now() }; }
+});
+view.addEventListener('pointermove', e => {
+  if (S.drag < 0) return;
+  const p = toSrc(e), pts = S.pts.slice();
+  pts[S.drag] = [clamp(p[0] + S.dragOff[0], 0, S.w), clamp(p[1] + S.dragOff[1], 0, S.h)];
+  setPts(pts, false);
+});
+const endDrag = () => { if (S.drag < 0) return; S.drag = -1; setPts(S.pts, true); };
+view.addEventListener('pointerup', endDrag);
+view.addEventListener('pointercancel', endDrag);
+
+document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.src === 'camera') startCamera(); else { stopSource(); demo.start(); }
+}));
+$('fileVideo').addEventListener('change', e => { const f = e.target.files[0]; if (f) startVideo(f); e.target.value = ''; });
+$('camSel').addEventListener('change', e => startCamera(e.target.value));
+$('btnCalibReset').addEventListener('click', () => { if (S.w) setPts(S.kind === 'demo' ? demo.calibPts() : defaultPts()); });
+$('chkGrid').addEventListener('change', e => { S.grid = e.target.checked; });
+$('btnDetect').addEventListener('click', () => S.detecting ? stopDetect() : startDetect());
+$('btnNewRef').addEventListener('click', () => { resetRef(); setStatus('Référence prise : cible vide', 'ready'); });
+$('btnNextVol').addEventListener('click', () => endVolley(false));
+$('rngSens').addEventListener('input', e => { S.sens = +e.target.value; });
+$('chkVoice').addEventListener('change', e => { S.voice = e.target.checked; });
+$('chkDebug').addEventListener('change', e => { S.debug = e.target.checked; dctx.clearRect(0, 0, dbgCv.width, dbgCv.height); });
+$('log').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const en = S.log.find(x => x.id === +(b.dataset.ok || b.dataset.ko));
+  if (!en) return;
+  if (b.dataset.ok) {
+    Object.assign(en, { verdict: 'ok', trueCode: en.code, userFixed: false });
+    if (S.correcting === en) S.correcting = null;
+  } else {
+    en.verdict = 'ko';
+    S.correcting = en;
+    toast('Touche l\'image à l\'endroit exact de la pointe');
+  }
+  renderLog(); renderVolley();
+});
+$('btnThrow').addEventListener('click', () => demo.throwOne());
+$('btnPull').addEventListener('click', () => demo.pull());
+$('chkAuto').addEventListener('change', e => { demo.auto = e.target.checked; demo.nextAt = -1; });
+new ResizeObserver(fitView).observe($('stage'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.detecting) wake(true); });
+
+/* =====================================================================
+   Démo : cible simulée, vue de biais, avec des fléchettes et leur ombre,
+   un peu de bruit d'image, et une main qui vient les retirer.
+   Sert à tester tout le circuit sans caméra ; la vraie valeur de chaque
+   fléchette est connue, donc la précision se mesure toute seule.
+   ===================================================================== */
+const demo = {
+  cv: null, c: null, base: null, pat: null, M: null,
+  darts: [], hand: null, auto: false, nextAt: 0, missed: 0,
+  start() {
+    this.cv = document.createElement('canvas');
+    this.cv.width = 1280; this.cv.height = 720;
+    this.c = this.cv.getContext('2d');
+    const s = 1.38, th = -6 * Math.PI / 180, sx = 0.8; // vue de côté : cible écrasée et un peu tournée
+    this.M = [s * sx * Math.cos(th), s * sx * Math.sin(th), -s * Math.sin(th), s * Math.cos(th), 650, 368];
+    this.base = this.renderBase();
+    const n = document.createElement('canvas'); n.width = n.height = 128;
+    const nc = n.getContext('2d'), im = nc.createImageData(128, 128);
+    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    nc.putImageData(im, 0, 0);
+    this.pat = this.c.createPattern(n, 'repeat');
+    this.darts = []; this.hand = null; this.missed = 0;
+    setSource('demo', this.cv, 'Cible simulée · 1280 × 720');
+  },
+  stop() { this.cv = null; this.auto = false; this.darts = []; this.hand = null; $('chkAuto').checked = false; },
+  map(x, y) { const m = this.M; return [m[4] + m[0] * x + m[2] * y, m[5] + m[1] * x + m[3] * y]; },
+  calibPts() { return CAL.map(([x, y]) => this.map(x, y)); },
+  renderBase() {
+    const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 1280, 720); g.addColorStop(0, '#4b4640'); g.addColorStop(1, '#2e2a26');
+    c.fillStyle = g; c.fillRect(0, 0, 1280, 720);
+    c.setTransform(...this.M);
+    c.fillStyle = '#121212'; c.beginPath(); c.arc(0, 0, 225, 0, 2 * Math.PI); c.fill();
+    const wedge = (r1, r2, i, col) => {
+      const a1 = (i - .5) * Math.PI / 10 - Math.PI / 2, a2 = (i + .5) * Math.PI / 10 - Math.PI / 2;
+      c.beginPath(); c.arc(0, 0, r2, a1, a2); c.arc(0, 0, r1, a2, a1, true); c.closePath(); c.fillStyle = col; c.fill();
+    };
+    for (let i = 0; i < 20; i++) {
+      const dark = i % 2 === 0, s = dark ? '#161616' : '#eee2c2', ring = dark ? '#cf1d2d' : '#1e8a44';
+      wedge(R.outer, R.tI, i, s); wedge(R.tI, R.tO, i, ring); wedge(R.tO, R.dI, i, s); wedge(R.dI, R.dO, i, ring);
+    }
+    c.fillStyle = '#1e8a44'; c.beginPath(); c.arc(0, 0, R.outer, 0, 2 * Math.PI); c.fill();
+    c.fillStyle = '#cf1d2d'; c.beginPath(); c.arc(0, 0, R.bull, 0, 2 * Math.PI); c.fill();
+    c.strokeStyle = '#c3c6ca'; c.lineWidth = 0.9; c.beginPath();
+    for (const r of [R.bull, R.outer, R.tI, R.tO, R.dI, R.dO]) { c.moveTo(r, 0); c.arc(0, 0, r, 0, 2 * Math.PI); }
+    for (let i = 0; i < 20; i++) { const a = (i + .5) * Math.PI / 10; c.moveTo(...bp(R.outer, a)); c.lineTo(...bp(R.dO, a)); }
+    c.stroke();
+    c.fillStyle = '#f0f0f0'; c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    ORDER.forEach((n, i) => c.fillText(n, ...bp(198, i * Math.PI / 10)));
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const lg = c.createRadialGradient(560, 250, 40, 650, 368, 520); lg.addColorStop(0, 'rgba(255,255,255,.08)'); lg.addColorStop(1, 'rgba(0,0,0,.18)');
+    c.fillStyle = lg; c.fillRect(0, 0, 1280, 720);
+    return cv;
+  },
+  throwOne() {
+    if (!this.cv || this.darts.length >= 3 || this.hand) return;
+    const aims = [[103, 0], [103, 0], [103, 11 * Math.PI / 10], [166, 13 * Math.PI / 10], [0, 0], [Math.random() * 160, Math.random() * 2 * Math.PI]];
+    const [ar, aa] = aims[Math.floor(Math.random() * aims.length)], aim = bp(ar, aa);
+    const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());
+    let tip;
+    do tip = [aim[0] + gauss() * 14, aim[1] + gauss() * 14]; while (Math.hypot(...tip) > 200);
+    this.darts.push({
+      brd: tip, img: this.map(...tip), code: scoreAt(...tip), claimed: false,
+      ang: Math.atan2(-0.36, -0.93) + (Math.random() - .5) * 0.25, len: 84 + Math.random() * 24,
+      col: ['#e8283c', '#1f8fff', '#ffc400', '#22c063', '#e84fd0'][Math.floor(Math.random() * 5)],
+    });
+  },
+  pull() { if (this.cv && this.darts.length && !this.hand) this.hand = { t0: -1 }; },
+  claim() { for (let i = this.darts.length - 1; i >= 0; i--) if (!this.darts[i].claimed) { this.darts[i].claimed = true; return this.darts[i]; } return null; },
+  clear() { this.missed += this.darts.filter(d => !d.claimed).length; this.darts = []; renderLog(); },
+  drawDart(c, d) {
+    const [x, y] = d.img, ux = Math.cos(d.ang), uy = Math.sin(d.ang), nx = -uy, ny = ux, L = d.len;
+    const at = f => [x + ux * L * f, y + uy * L * f];
+    const seg = (f1, f2, w, col) => { c.beginPath(); c.moveTo(...at(f1)); c.lineTo(...at(f2)); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + 0.1 * L * 0.6, y + L * 0.6); c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.22)'; c.stroke(); // ombre
+    seg(0, .1, 1.6, '#b9b9b9');   // pointe
+    seg(.1, .42, 5.5, '#4a4d55'); // fût
+    seg(.12, .4, 1.2, '#a7adb5');
+    seg(.42, .7, 2.6, '#222');    // tige
+    const [fx, fy] = at(.62), [ex, ey] = at(1), [mx, my] = at(.86);
+    c.beginPath(); c.moveTo(fx, fy); c.lineTo(mx + nx * 17, my + ny * 17); c.lineTo(ex, ey); c.lineTo(mx - nx * 17, my - ny * 17); c.closePath();
+    c.fillStyle = d.col; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,.4)'; c.stroke();
+  },
+  draw(t) {
+    if (!this.cv) return;
+    const c = this.c;
+    if (this.nextAt < 0) this.nextAt = t + 1500; // laisse le temps de prendre la cible vide
+    if (this.hand && this.hand.t0 < 0) this.hand.t0 = t;
+    if (this.auto && !this.hand && t > this.nextAt) {
+      if (this.darts.length < 3) { this.throwOne(); this.nextAt = t + 2200 + Math.random() * 900; }
+      else this.hand = { t0: t };
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(this.base, 0, 0);
+    for (const d of this.darts) this.drawDart(c, d);
+    if (this.hand) {
+      const p = (t - this.hand.t0) / 1500;
+      if (p >= 1) { this.hand = null; this.nextAt = t + 1600; }
+      else {
+        if (p > .5 && this.darts.length) this.clear();
+        const e = Math.sin(Math.min(1, Math.max(0, p)) * Math.PI), hx = 1400 - e * 770, hy = 430 - e * 60;
+        c.fillStyle = '#2b3a67'; c.fillRect(hx + 210, hy - 100, 1400, 210);
+        c.fillStyle = '#b98a6a'; c.fillRect(hx + 40, hy - 72, 260, 150);
+        c.beginPath(); c.ellipse(hx, hy, 150, 105, -0.3, 0, 2 * Math.PI); c.fill();
+      }
+    }
+    // bruit du capteur et légères variations de lumière
+    c.save();
+    c.globalAlpha = 0.05; c.translate(Math.random() * 128, Math.random() * 128);
+    c.fillStyle = this.pat; c.fillRect(-128, -128, 1280 + 256, 720 + 256);
+    c.restore();
+    c.fillStyle = `rgba(0,0,0,${(Math.random() * 0.025).toFixed(3)})`; c.fillRect(0, 0, 1280, 720);
+  },
+};
+
+renderVolley();
+renderLog();
+updateUI();
+requestAnimationFrame(frame);
+if (/[?&]demo\b/.test(location.search)) demo.start();
+window.autoscore = { S, demo, get P() { return P; } }; // pour le débogage
+</script>
+</body>
+</html>

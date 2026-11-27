@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>DartScorer</title>
+<title>DartScorer Cam</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='28.5' fill='%230e0e30'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23ff4f1f'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%232323c8'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%235b5bff'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ece9fb'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ff4f1f'/%3E%3C/svg%3E">
@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400..800&display=swap">
 <script>
   try {
-    var t = (JSON.parse(localStorage.getItem('dartscorer.settings') || '{}').theme) || 'auto';
+    var t = (JSON.parse(localStorage.getItem('dartscorer-cam.settings') || '{}').theme) || 'auto';
     var d = t === 'dark' || (t === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.theme = d ? 'dark' : 'light';
   } catch (e) {}
@@ -652,7 +652,7 @@ const validColor = c => (Number.isInteger(c) && c >= 0 && c < 8) ? c : 0;
 /* =====================================================================
    Stockage (localStorage, propre à chaque appareil)
    ===================================================================== */
-const KEY = 'dartscorer.';
+const KEY = 'dartscorer-cam.';
 let storageOK = true;
 try { localStorage.setItem(KEY + 'test', '1'); localStorage.removeItem(KEY + 'test'); } catch (e) { storageOK = false; }
 function load(k, def) {

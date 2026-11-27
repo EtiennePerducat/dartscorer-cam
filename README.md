@@ -1,21 +1,39 @@
-# DartScorer
+# DartScorer Cam
 
-Compteur de fléchettes pour **301, 501, Cricket et Horloge**, de 1 à 4 joueurs, avec profils et statistiques.
+Version **tablette** de [DartScorer](https://github.com/EtiennePerducat/dartscorer), avec **score automatique par caméra**. DartScorer reste la version téléphone, simple ; DartScorer Cam est celle qui en fait plus. Les deux projets sont gérés séparément (dépôt, versions, données).
 
-- Saisie fléchette par fléchette, annulation, suggestion de finish, annonce vocale.
-- En 301 / 501, on saisit en touchant la cible à l'endroit où la fléchette s'est plantée (les fléchettes de la volée et le finish conseillé s'y affichent), ou au pavé numérique, au choix.
-- Affichage adapté au téléphone en portrait et à la tablette ou au PC en paysage (la cible prend alors toute la hauteur). Chaque écran remplit la hauteur sans laisser de vide : grande cible sur l'accueil, cible du numéro visé à l'Horloge quand il y a la place. Thème sombre ou clair.
-- Options choisies en début de partie : double in / double out / master out, bust ou non, handicap, manches, variantes du Cricket et de l'Horloge.
-- Sur les grands écrans (tablette, PC), les stats de la partie en cours s'affichent dans la place libre : volées, moyenne, précision, meilleure volée, etc., et un graphique des volées. Seul, en tuiles ; à plusieurs, en tableau comparatif. Le panneau se réduit ou disparaît quand la place manque.
-- Stats par joueur : moyenne par volée, 100+ / 140+ / 180, finish, MPR, victoires, face-à-face, courbes d'évolution.
-- Photo de profil prise avec l'appareil photo du téléphone ou de la tablette (ou choisie dans la galerie), affichée dans les listes et pendant la partie.
-- Gestion des profils (Réglages › Gérer les profils) : recherche, tri, archivage et restauration, fusion des doublons, suppression définitive.
+Page en ligne : https://etienneperducat.github.io/dartscorer-cam/
 
-## Utilisation
+## Score caméra (prototype) : `autoscore.html`
 
-- **En ligne** : ouvre la page GitHub Pages du dépôt. Sur téléphone, « Ajouter à l'écran d'accueil » l'installe comme une appli, utilisable hors ligne.
-- **En local** : double-clique sur `index.html`.
+La tablette, posée sur un support, filme la cible avec sa caméra arrière et compte les fléchettes toute seule.
 
-Les données restent dans le navigateur de chaque appareil. Pour les transférer : Réglages › Exporter, puis Importer sur l'autre appareil (l'import fusionne, rien n'est écrasé).
+1. **Source** : caméra de la tablette, vidéo enregistrée, ou démo (cible simulée, pour essayer sans cible).
+2. **Calibrer** : on fait glisser 4 poignées sur le bord extérieur du double (au milieu du 20, du 6, du 3 et du 11) jusqu'à ce que la grille dessinée épouse la cible. La calibration est gardée.
+3. **Détecter** : chaque fléchette plantée est repérée, sa pointe localisée et sa valeur affichée (annonce vocale possible). Quand on retire les fléchettes, une nouvelle volée commence.
+4. **Précision** : on valide chaque fléchette (✓) ou on la corrige (✗ puis toucher l'endroit réel de la pointe) ; la page calcule le taux de réussite et l'écart moyen en mm.
 
-Tout tient dans `index.html` (HTML, CSS et JavaScript, sans dépendance). `sw.js` et `manifest.webmanifest` servent au mode hors ligne et à l'installation.
+Installation conseillée : tablette à environ 1 m de la cible, sur le côté (30 à 45°), un peu plus bas que le centre, hors de la trajectoire des fléchettes, avec une lumière régulière.
+
+La caméra ne marche qu'en HTTPS : utiliser la page en ligne (ou `localhost` sur un PC).
+
+Le prototype n'est pas encore relié aux parties : il sert d'abord à mesurer la précision sur une vraie installation.
+
+## Reste de l'appli
+
+Le compteur complet de DartScorer (301, 501, Cricket, Horloge, 1 à 4 joueurs, profils, stats, photos, thème sombre ou clair), voir le dépôt d'origine pour le détail.
+
+## Données
+
+Les données restent dans le navigateur de chaque appareil, **séparées de celles de DartScorer** même sur la même tablette. Pour reprendre ses joueurs et son historique : dans DartScorer, Réglages › Exporter ; ici, Réglages › Importer (l'import fusionne, rien n'est écrasé).
+
+## Récupérer une amélioration de DartScorer
+
+Le dépôt d'origine est déclaré comme `upstream` (en lecture seule) :
+
+```
+git fetch upstream
+git merge upstream/main
+```
+
+Tout tient dans `index.html` et `autoscore.html` (HTML, CSS et JavaScript, sans dépendance). `sw.js` et `manifest.webmanifest` servent au mode hors ligne et à l'installation.

@@ -1,7 +1,7 @@
 {
-  "name": "DartScorer",
-  "short_name": "DartScorer",
-  "description": "Compteur de fléchettes : 301, 501, Cricket et Horloge, de 1 à 4 joueurs.",
+  "name": "DartScorer Cam",
+  "short_name": "DartScorer Cam",
+  "description": "Compteur de fléchettes pour tablette, avec score automatique par caméra.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
